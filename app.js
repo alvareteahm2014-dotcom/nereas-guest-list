@@ -894,7 +894,7 @@ function invData(c,a,b){
     if(e.clubId!==c.id||!e.entered||e.rejected||e.date<a||e.date>b)return;
     var d=day(e.date),x=amt(e);
     if(isHostEntry(e)){d.ho.n++;d.ho.a+=x}
-    else if(e.type==='mesa'){var cv=coverOf(e);d.tb.push({name:String(e.name||'').trim(),sp:hasNum(e.spend)?+e.spend:0,a:x-cv,cv:cv,ts:e.ts||0})}
+    else if(e.type==='mesa'){var cv=coverOf(e);d.tb.push({name:String(e.name||'').trim(),sp:hasNum(e.spend)?+e.spend:0,a:x-cv,cv:cv,pp:(+e.m||0)+(+e.f||0)||+e.n||0,ts:e.ts||0})}
     else{d.li.n+=live(e);d.li.a+=x}
   });
   Object.keys(BM).forEach(function(k){var p=k.split('|');if(p[0]===c.id&&p[1]>=a&&p[1]<=b)day(p[1]).bo=BM[k]});
@@ -905,7 +905,7 @@ function invData(c,a,b){
     d.tb.forEach(function(t){
       var nm=t.name||'Table';
       if(t.a>0)rows.push({date:date,desc:'Table · '+nm+(t.sp>0?' · spend '+eur(t.sp):'')+(+c.pctMesa>0?' @ '+c.pctMesa+'%':''),qty:1,unit:t.a,amount:t.a});
-      if(t.cv>0)rows.push({date:date,desc:'Table cover · '+nm,qty:1,unit:t.cv,amount:t.cv});
+      if(t.cv>0)rows.push({date:date,desc:'Table cover · '+nm,qty:t.pp,unit:COVER_PP,amount:t.cv});
     });
     if(d.ho.n&&d.ho.a>0)rows.push({date:date,desc:'Host fee'+(d.ho.n>1?' × '+d.ho.n:''),qty:d.ho.n,unit:d.ho.a/d.ho.n,amount:d.ho.a});
     if(d.bo>0)rows.push({date:date,desc:'Attendance bonus'+(+c.bonusEvery>0?' (every '+c.bonusEvery+' guests)':''),qty:1,unit:d.bo,amount:d.bo});
