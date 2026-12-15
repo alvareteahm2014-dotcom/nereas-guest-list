@@ -61,9 +61,11 @@ function lostAll(e){var n=lossN(e);return n>0&&n>=heads(e)}
 function hasSplit(e){return (e.m||0)+(e.f||0)===e.n&&e.n>0}
 function rate(c){return c?(+c.rateLista||0):0}
 function hasNum(v){return v!=null&&v!==''&&!isNaN(+v)}
+var COVER_PP=10;
+function coverOf(e){if(e.type!=='mesa')return 0;var n=(+e.m||0)+(+e.f||0);if(!n)n=+e.n||0;return COVER_PP*Math.max(0,n)}
 function amt(e){
-  var x=hasNum(e.extra)?+e.extra:0;
-  if(x>0&&String(e.name).trim().toLowerCase()==='host')return x;
+  var x=e.type==='mesa'?coverOf(e):hasNum(e.extra)?+e.extra:0;
+  if(e.type!=='mesa'&&x>0&&String(e.name).trim().toLowerCase()==='host')return x;
   if(lostAll(e))return 0;
   if(hasNum(e.amount))return +e.amount+x;
   var c=club(e.clubId);
@@ -644,7 +646,7 @@ function renderLists(){
       +'<button class="row-main" type="button" data-act="toggle" data-id="'+esc(e.id)+'" aria-pressed="'+(!!e.entered)+'" aria-label="'+esc(e.name)+': '+(e.entered?'got in':'pending')+'">'
       +'<span class="ring">'+ICON_CHECK+'</span>'
       +'<span><span class="nm">'+(e.type==='mesa'?'<span aria-label="table">⭐</span>':'')+'<span>'+esc(e.name)+'</span>'+pillsFor(e)
-      +(hasNum(e.extra)&&+e.extra>0?'<span class="tag" style="color:var(--s3)">'+(e.type==='mesa'?'Cover ':'Host ')+esc(eur(+e.extra))+'</span>':'')
+      +(e.type==='mesa'?(coverOf(e)>0?'<span class="tag" style="color:var(--s3)">Cover '+esc(eur(coverOf(e)))+'</span>':''):hasNum(e.extra)&&+e.extra>0?'<span class="tag" style="color:var(--s3)">Host '+esc(eur(+e.extra))+'</span>':'')
       +(e.rejected?'<span class="tag" style="color:var(--crit)">Rejected</span>':'')
       +lossTag(e)
       +(e.type==='pago'?'<span class="tag" style="color:var(--s2)">Referral'+(e.promoter?' · '+esc(e.promoter):'')+'</span>':'')+'</span>'
@@ -673,7 +675,7 @@ function editPanel(e){
     +'<label class="f" for="e-type">Type<select class="in" id="e-type"><option value="lista"'+(e.type==='lista'?' selected':'')+'>List</option><option value="mesa"'+(e.type==='mesa'?' selected':'')+'>⭐ Table</option><option value="pago"'+(e.type==='pago'?' selected':'')+'>Referral</option></select></label>'
     +'</div>'
     +'<label class="f" for="e-desc">Notes / Instagram / plus-ones<textarea class="in" id="e-desc" rows="3">'+esc(pr.desc||'')+'</textarea></label>'
-    +'<label class="f" for="e-extra">'+(e.type==='mesa'?'Cover (£)':'Host fee (£)')+'<input class="in num" id="e-extra" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" autocomplete="off" value="'+esc(hasNum(e.extra)?e.extra:'')+'"></label>';
+    +(e.type==='mesa'?'<div class="f">Cover (automatic)<div class="sub" style="margin-top:6px">'+esc(eur(coverOf(e)))+' · '+((+e.m||0)+(+e.f||0)||+e.n||0)+' × '+esc(eur(COVER_PP))+'</div></div>':'<label class="f" for="e-extra">'+(e.type==='mesa'?'Cover (£)':'Host fee (£)')+'<input class="in num" id="e-extra" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" autocomplete="off" value="'+esc(hasNum(e.extra)?e.extra:'')+'"></label>');
   h+=lossHtml(e);
   if(e.type==='pago'){
     h+='<label class="f" for="e-prom">Referring promoter<input class="in" id="e-prom" list="promoters" type="text" value="'+esc(e.promoter||'')+'"></label>'
@@ -701,7 +703,9 @@ function saveEdit(id){
   e.name=name;e.clubId=$('#e-club').value;e.type=$('#e-type').value;
   if(!keep){e.m=c.m;e.f=c.f;e.n=Math.max(1,c.m+c.f)}
   var sp=$('#e-spend')?$('#e-spend').value:'';e.amount=null;if($('#e-spend'))e.spend=sp===''?null:+sp;
-  var ex=$('#e-extra').value;if(ex===''||!(+ex>0))delete e.extra;else e.extra=+ex;
+  var exEl=$('#e-extra');
+  if(e.type==='mesa'||!exEl)delete e.extra;
+  else{var ex=exEl.value;if(ex===''||!(+ex>0))delete e.extra;else e.extra=+ex}
   if(lt==='noshow'&&!lossT(e)&&statusOf(e)==='ns'&&($('#e-lossn')?$('#e-lossn').value==='all':true)){delete e.loss}
   else if(lt){
     var hh=heads(e),ls=$('#e-lossn')?$('#e-lossn').value:'all',lall=(ls==='all'||hh<=1||e.type==='mesa');
@@ -885,20 +889,24 @@ var INV_CSS='.invdoc{background:#fff;color:#111;max-width:760px;margin:12px auto
 /* líneas de factura de una discoteca entre dos noches (solo lo que ha entrado) */
 function invData(c,a,b){
   var days={},BM=bonusMap(),rows=[],sub=0;
-  function day(d){return days[d]||(days[d]={li:{n:0,a:0},me:{n:0,sp:0,a:0},ho:{n:0,a:0},cv:0,bo:0})}
+  function day(d){return days[d]||(days[d]={li:{n:0,a:0},tb:[],ho:{n:0,a:0},bo:0})}
   S.entries.forEach(function(e){
     if(e.clubId!==c.id||!e.entered||e.rejected||e.date<a||e.date>b)return;
     var d=day(e.date),x=amt(e);
     if(isHostEntry(e)){d.ho.n++;d.ho.a+=x}
-    else if(e.type==='mesa'){var cv=hasNum(e.extra)?+e.extra:0;d.me.n++;d.me.sp+=hasNum(e.spend)?+e.spend:0;d.me.a+=x-cv;d.cv+=cv}
+    else if(e.type==='mesa'){var cv=coverOf(e);d.tb.push({name:String(e.name||'').trim(),sp:hasNum(e.spend)?+e.spend:0,a:x-cv,cv:cv,ts:e.ts||0})}
     else{d.li.n+=live(e);d.li.a+=x}
   });
   Object.keys(BM).forEach(function(k){var p=k.split('|');if(p[0]===c.id&&p[1]>=a&&p[1]<=b)day(p[1]).bo=BM[k]});
   Object.keys(days).sort().forEach(function(date){
     var d=days[date];
     if(d.li.n&&d.li.a>0)rows.push({date:date,desc:'Guest list · '+d.li.n+(d.li.n===1?' guest':' guests')+' entered',qty:d.li.n,unit:d.li.a/d.li.n,amount:d.li.a});
-    if(d.me.n&&d.me.a>0)rows.push({date:date,desc:'Table commission · '+d.me.n+(d.me.n===1?' table':' tables')+(d.me.sp>0?' · spend '+eur(d.me.sp):'')+(+c.pctMesa>0?' @ '+c.pctMesa+'%':''),qty:1,unit:d.me.a,amount:d.me.a});
-    if(d.cv>0)rows.push({date:date,desc:'Table cover',qty:1,unit:d.cv,amount:d.cv});
+    d.tb.sort(function(p,q){return p.ts-q.ts});
+    d.tb.forEach(function(t){
+      var nm=t.name||'Table';
+      if(t.a>0)rows.push({date:date,desc:'Table · '+nm+(t.sp>0?' · spend '+eur(t.sp):'')+(+c.pctMesa>0?' @ '+c.pctMesa+'%':''),qty:1,unit:t.a,amount:t.a});
+      if(t.cv>0)rows.push({date:date,desc:'Table cover · '+nm,qty:1,unit:t.cv,amount:t.cv});
+    });
     if(d.ho.n&&d.ho.a>0)rows.push({date:date,desc:'Host fee'+(d.ho.n>1?' × '+d.ho.n:''),qty:d.ho.n,unit:d.ho.a/d.ho.n,amount:d.ho.a});
     if(d.bo>0)rows.push({date:date,desc:'Attendance bonus'+(+c.bonusEvery>0?' (every '+c.bonusEvery+' guests)':''),qty:1,unit:d.bo,amount:d.bo});
   });
