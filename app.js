@@ -904,7 +904,7 @@ function invData(c,a,b){
     d.tb.sort(function(p,q){return p.ts-q.ts});
     d.tb.forEach(function(t){
       var nm=t.name||'Table';
-      if(t.a>0)rows.push({date:date,desc:'Table · '+nm+(t.sp>0?' · spend '+eur(t.sp):'')+(+c.pctMesa>0?' @ '+c.pctMesa+'%':''),qty:1,unit:t.a,amount:t.a});
+      if(t.a>0){if(t.sp>0&&+c.pctMesa>0)rows.push({date:date,desc:'Table · '+nm,qty:eur(t.sp),unit:c.pctMesa+'%',amount:t.a});else rows.push({date:date,desc:'Table · '+nm,qty:1,unit:t.a,amount:t.a})}
       if(t.cv>0)rows.push({date:date,desc:'Table cover · '+nm,qty:t.pp,unit:COVER_PP,amount:t.cv});
     });
     if(d.ho.n&&d.ho.a>0)rows.push({date:date,desc:'Host fee'+(d.ho.n>1?' × '+d.ho.n:''),qty:d.ho.n,unit:d.ho.a/d.ho.n,amount:d.ho.a});
@@ -925,7 +925,7 @@ function invoiceHtml(c,a,b,d){
     +'<tr><td>Venue</td><td>'+esc(c.name)+'</td></tr></table></div>'
     +'<div class="iparties"><div><h3>From</h3>'+from+'</div><div><h3>Bill to</h3>'+to+'</div></div>'
     +'<table class="ilines"><thead><tr><th>Date</th><th>Description</th><th class="ir">Qty</th><th class="ir">Unit price</th><th class="ir">Amount</th></tr></thead><tbody>';
-  d.rows.forEach(function(r){h+='<tr><td>'+esc(fmtEnD(r.date))+'</td><td>'+esc(r.desc)+'</td><td class="ir">'+r.qty+'</td><td class="ir">'+esc(eur(r.unit))+'</td><td class="ir">'+esc(eur(r.amount))+'</td></tr>'});
+  d.rows.forEach(function(r){h+='<tr><td>'+esc(fmtEnD(r.date))+'</td><td>'+esc(r.desc)+'</td><td class="ir">'+r.qty+'</td><td class="ir">'+(typeof r.unit==='string'?esc(r.unit):esc(eur(r.unit)))+'</td><td class="ir">'+esc(eur(r.amount))+'</td></tr>'});
   if(!d.rows.length)h+='<tr><td colspan="5" class="inone">No billable activity in this period.</td></tr>';
   h+='</tbody></table><div class="itot"><div><span>Subtotal</span><span>'+esc(eur(d.sub))+'</span></div>'
     +(vat>0?'<div><span>VAT ('+vat+'%)</span><span>'+esc(eur(vatAmt))+'</span></div>':'')
